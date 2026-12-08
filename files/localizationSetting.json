@@ -1,0 +1,52 @@
+{
+    "languageDatas": [
+        {
+            "languageKey": "English",
+            "imageName": "flag_ENG.png"
+        },
+        {
+            "languageKey": "Indonesian",
+            "imageName": "flag_ID.png"
+        },
+        {
+            "languageKey": "Japanese",
+            "imageName": "flag_JPN.png"
+        },
+        {
+            "languageKey": "Chinese",
+            "imageName": "flag_CHN.png"
+        },
+        {
+            "languageKey": "TraditionalChinese",
+            "imageName": "flag_TWN.png"
+        },
+        {
+            "languageKey": "Korean",
+            "imageName": "flag_KOR.png"
+        },
+        {
+            "languageKey": "German",
+            "imageName": "flag_DEU.png"
+        },
+        {
+            "languageKey": "French",
+            "imageName": "flag_FRA.png"
+        },
+        {
+            "languageKey": "Spanish",
+            "imageName": "flag_ESP.png"
+        },
+        {
+            "languageKey": "Brazil",
+            "imageName": "flag_BRA.png"
+        },
+        {
+            "languageKey": "Turkish",
+            "imageName": "flag_TUR.png"
+        },
+        {
+            "languageKey": "Russian",
+            "imageName": "flag_RUS.png"
+        }
+    ]
+}
