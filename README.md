@@ -13,6 +13,8 @@ Terjemahan Indonesia **tidak resmi** untuk **Coffee Talk Tokyo**, dibuat penggem
 2. Tutup game, lalu klik dua kali `install.bat`.
 3. Installer mencari folder game di Steam secara otomatis. Jika tidak ketemu, pilih folder game secara manual.
 4. Buka game → **Options → Language → Indonesian**.
+<img width="3199" height="1998" alt="image" src="https://github.com/user-attachments/assets/25b8eb44-4683-4c0d-988c-89c8cc940724" />
+
 
 ### Pulihkan file asli
 Klik dua kali `restore.bat`. Backup dibuat otomatis di folder `_backup_original_ID` di dalam folder lokalisasi game.
@@ -59,6 +61,8 @@ An **unofficial** Indonesian fan translation for **Coffee Talk Tokyo**, made bec
 2. Close the game, then double-click `install.bat`.
 3. The installer finds your Steam game folder automatically. If it can't, pick the game folder manually.
 4. Open the game → **Options → Language → Indonesian**.
+<img width="3199" height="1998" alt="image" src="https://github.com/user-attachments/assets/deeb9b5d-4c00-45d2-9ac7-828cc69156f9" />
+
 
 ### Restore original files
 Double-click `restore.bat`. A backup is created automatically in the `_backup_original_ID` folder inside the game's localization folder.
