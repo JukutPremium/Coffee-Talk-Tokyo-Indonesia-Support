@@ -1,12 +1,13 @@
 ﻿param([ValidateSet('install','restore')][string]$Mode = 'install')
 $ErrorActionPreference = 'Stop'
-$here    = Split-Path -Parent $MyInvocation.MyCommand.Path
-$payload = Join-Path $here 'files'
+$here       = Split-Path -Parent $MyInvocation.MyCommand.Path
+$payload    = Join-Path $here 'files'
 $backupName = '_backup_original_ID'
 
 function Write-Info($m)  { Write-Host $m -ForegroundColor Cyan }
 function Write-Ok($m)    { Write-Host $m -ForegroundColor Green }
 function Write-Warn2($m) { Write-Host $m -ForegroundColor Yellow }
+function Fail($m)        { Write-Host ''; Write-Host $m -ForegroundColor Red; exit 1 }
 
 function Pick-Folder($desc) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -33,7 +34,6 @@ function Find-GameCandidates {
     }
     $libs.Add('C:\Program Files (x86)\Steam')
     $libs.Add('C:\Program Files\Steam')
-    # Tambahkan drive tambahan hanya jika drive tersebut tersedia.
     foreach ($drive in 'D','E','F','G') {
         if (Test-Path -LiteralPath ($drive + ':\')) {
             $libs.Add($drive + ':\SteamLibrary')
@@ -42,7 +42,6 @@ function Find-GameCandidates {
     }
     $found = @()
     foreach ($l in ($libs | Select-Object -Unique)) {
-        # Lewati path library yang tidak tersedia sebelum memanggil Join-Path.
         if (-not (Test-Path -LiteralPath $l)) { continue }
         $common = Join-Path $l 'steamapps\common'
         if (Test-Path -LiteralPath $common) {
@@ -67,9 +66,13 @@ Write-Host ''
 Write-Info '=== Coffee Talk Tokyo - Installer Bahasa Indonesia ==='
 Write-Host ''
 
-if (-not (Test-Path $payload)) { throw "Folder 'files' tidak ditemukan di samping installer." }
-$payloadFiles = Get-ChildItem $payload -File
-if ($payloadFiles.Count -lt 5) { throw "Isi folder 'files' tidak lengkap." }
+if (-not (Test-Path $payload)) { Fail "Folder 'files' tidak ditemukan di samping installer. Ekstrak dulu seluruh zip." }
+$payloadFiles = @(Get-ChildItem $payload -File)
+if ($payloadFiles.Count -lt 5) { Fail "Isi folder 'files' tidak lengkap." }
+
+# 0. pastikan game tidak sedang berjalan
+$running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '*Coffee*Talk*' }
+if ($running) { Fail 'Game sedang berjalan. Tutup game lalu jalankan ulang installer.' }
 
 # 1. cari folder game
 $game = $null
@@ -81,8 +84,8 @@ elseif ($cands.Count -gt 1) {
     Write-Warn2 'Ditemukan beberapa folder Coffee Talk:'
     for ($i = 0; $i -lt $cands.Count; $i++) { Write-Host ("  [{0}] {1}" -f ($i + 1), $cands[$i]) }
     $n = Read-Host 'Pilih nomor folder Coffee Talk Tokyo'
-    $idx = [int]$n - 1
-    if ($idx -ge 0 -and $idx -lt $cands.Count) { $game = $cands[$idx] }
+    $idx = 0
+    if ([int]::TryParse($n, [ref]$idx) -and $idx -ge 1 -and $idx -le $cands.Count) { $game = $cands[$idx - 1] }
 }
 
 if ($game) {
@@ -93,7 +96,7 @@ if ($game) {
     if (-not $game) { Write-Warn2 'Dibatalkan.'; exit 1 }
 }
 
-# 2. cari folder lokalisasi (tempat uiLocalization.csv berada)
+# 2. cari folder lokalisasi
 Write-Info 'Mencari folder lokalisasi di dalam game...'
 $target = Find-LocFolder $game
 if (-not $target) {
@@ -104,35 +107,66 @@ if (-not $target) {
     if (-not $target) { $target = $manual }
 }
 Write-Ok ("Folder lokalisasi: " + $target)
+
+# pastikan ini benar-benar folder lokalisasi Coffee Talk Tokyo
+if (-not (Test-Path -LiteralPath (Join-Path $target 'Day101.csv'))) {
+    Write-Warn2 'Day101.csv tidak ada di folder ini, mungkin ini bukan folder Coffee Talk Tokyo.'
+    $a = Read-Host 'Tetap lanjutkan? (y/n)'
+    if ($a -notmatch '^[yY]') { Write-Warn2 'Dibatalkan.'; exit 1 }
+}
 $backup = Join-Path $target $backupName
 
+# ---------- RESTORE ----------
 if ($Mode -eq 'restore') {
-    if (-not (Test-Path $backup)) { Write-Warn2 'Backup tidak ditemukan. Tidak ada yang bisa dipulihkan.'; exit 1 }
-    Get-ChildItem $backup -File | ForEach-Object { Copy-Item $_.FullName -Destination $target -Force }
+    if (-not (Test-Path $backup)) { Fail 'Backup tidak ditemukan. Tidak ada yang bisa dipulihkan.' }
+    try {
+        foreach ($f in $payloadFiles) {
+            $b = Join-Path $backup $f.Name
+            $t = Join-Path $target $f.Name
+            if (Test-Path -LiteralPath $b) { Copy-Item -LiteralPath $b -Destination $t -Force }
+            elseif (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Force }  # file tambahan (mis. bendera)
+        }
+    } catch {
+        Fail ("Gagal memulihkan file: " + $_.Exception.Message + "`nPastikan game ditutup.")
+    }
     Write-Ok 'Selesai! File asli sudah dipulihkan.'
     exit 0
 }
 
+# ---------- INSTALL ----------
 # 3. backup file asli (hanya sekali, supaya backup asli tidak tertimpa)
-if (-not (Test-Path $backup)) {
-    New-Item -ItemType Directory -Path $backup | Out-Null
-    $n = 0
-    foreach ($f in $payloadFiles) {
-        $orig = Join-Path $target $f.Name
-        if (Test-Path $orig) { Copy-Item $orig -Destination $backup -Force; $n++ }
+try {
+    if (-not (Test-Path $backup)) {
+        New-Item -ItemType Directory -Path $backup | Out-Null
+        $n = 0
+        foreach ($f in $payloadFiles) {
+            $orig = Join-Path $target $f.Name
+            if (Test-Path -LiteralPath $orig) { Copy-Item -LiteralPath $orig -Destination $backup -Force; $n++ }
+        }
+        Write-Ok ("Backup file asli dibuat ($n file) di: " + $backup)
+    } else {
+        Write-Warn2 'Backup sudah ada sebelumnya, tidak ditimpa.'
     }
-    Write-Ok ("Backup file asli dibuat ($n file) di: " + $backup)
-} else {
-    Write-Warn2 'Backup sudah ada sebelumnya, tidak ditimpa.'
+} catch {
+    Fail ("Gagal membuat backup: " + $_.Exception.Message + "`nJika game ada di Program Files, jalankan install.bat sebagai Administrator.")
 }
 
-# 4. salin terjemahan
+# 4. salin terjemahan + verifikasi
 $count = 0
-foreach ($f in $payloadFiles) {
-    Copy-Item $f.FullName -Destination $target -Force
-    $count++
+try {
+    foreach ($f in $payloadFiles) {
+        $dest = Join-Path $target $f.Name
+        Copy-Item -LiteralPath $f.FullName -Destination $dest -Force
+        if ((Get-FileHash -LiteralPath $f.FullName).Hash -ne (Get-FileHash -LiteralPath $dest).Hash) {
+            throw "Verifikasi gagal untuk $($f.Name)"
+        }
+        $count++
+    }
+} catch {
+    Fail ("Gagal menyalin file: " + $_.Exception.Message + "`nPastikan game ditutup. Jika folder ada di Program Files, jalankan install.bat sebagai Administrator.")
 }
-Write-Ok ("Selesai! $count file berhasil dipasang.")
+
+Write-Ok ("Selesai! $count file berhasil dipasang dan diverifikasi.")
 Write-Host ''
 Write-Info 'Buka game, masuk ke Options/Settings > Language, lalu pilih "Indonesian".'
 Write-Host ''
